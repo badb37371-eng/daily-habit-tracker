@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#000000">
+    <title>DSP Command Center | iOS Edition</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        :root {
+            /* iOS Dark Mode Palette */
+            --bg-base: #000000;
+            --card-glass: rgba(28, 28, 30, 0.65);
+            --card-border: rgba(255, 255, 255, 0.08);
+            
+            /* Apple System Colors */
+            --apple-blue: #0A84FF;
+            --apple-green: #30D158;
+            --apple-orange: #FF9F0A;
+            --apple-red: #FF453A;
+            --apple-purple: #BF5AF2;
+            
+            --text-main: #FFFFFF;
+            --text-muted: #EBEBF599; /* iOS Secondary Text */
+            --nav-height: 85px;
+        }
+
+        * {
+            margin: 0; padding: 0; box-sizing: border-box;
+            font-family: -apple-system, BlinkMacSystemFont, 'Inter', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background-color: var(--bg-base); color: var(--text-main);
+            min-height: 100vh; overflow-x: hidden;
+            padding-bottom: calc(var(--nav-height) + 2rem);
+            /* iOS Subtle Gradient Glow */
+            background-image: radial-gradient(circle at 15% 0%, rgba(10, 132, 255, 0.15) 0%, transparent 40%),
+                              radial-gradient(circle at 85% 100%, rgba(48, 209, 88, 0.1) 0%, transparent 40%);
+            background-attachment: fixed;
+        }
+
+        .container { max-width: 1200px; margin: 0 auto; padding: 2rem 1.2rem; }
+
+        /* --- iOS Glassmorphism Cards --- */
+        .card {
+            background: var(--card-glass); 
+            border: 1px solid var(--card-border); 
+            border-radius: 28px; padding: 2rem;
+            backdrop-filter: blur(40px) saturate(150%);
+            -webkit-backdrop-filter: blur(40px) saturate(150%);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            margin-bottom: 1.5rem;
+            transition: transform 0.3s cubic-bezier(0.25, 0.8, 0.25, 1), box-shadow 0.3s;
+        }
+        
+        @media (min-width: 768px) {
+            .card:hover { transform: scale(1.01); box-shadow: 0 15px 35px rgba(0,0,0,0.4); }
+        }
+
+        .tab-content { display: none; animation: fadeIn 0.4s ease-out; }
+        .tab-content.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(15px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* --- Typography --- */
+        h1 { font-size: 2.5rem; font-weight: 700; letter-spacing: -0.04em; margin-bottom: 0.5rem; }
+        h2 { font-size: 1.3rem; font-weight: 600; letter-spacing: -0.02em; margin-bottom: 1.5rem; display: flex; align-items: center; gap: 0.5rem; }
+        .subtitle { color: var(--text-muted); font-size: 0.85rem; font-weight: 500; text-transform: uppercase; letter-spacing: 0.05em; }
+
+        .badge { display: inline-flex; align-items: center; gap: 0.4rem; background: rgba(255,255,255,0.1); color: #FFF; padding: 0.5rem 1rem; border-radius: 20px; font-size: 0.85rem; font-weight: 500; }
+        
+        .flex-between { display: flex; justify-content: space-between; align-items: center; }
+
+        /* --- Controls & Inputs --- */
+        .switch { position: relative; display: inline-block; width: 50px; height: 30px; }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background-color: rgba(255,255,255,0.15); border-radius: 34px; transition: 0.3s; }
+        .slider:before { position: absolute; content: ""; height: 26px; width: 26px; left: 2px; bottom: 2px; background-color: white; border-radius: 50%; transition: 0.3s; box-shadow: 0 2px 5px rgba(0,0,0,0.2); }
+        input:checked + .slider { background-color: var(--apple-green); }
+        input:checked + .slider:before { transform: translateX(20px); }
+        .holiday-switch input:checked + .slider { background-color: var(--apple-orange); }
+
+        input[type="text"], input[type="number"] { width: 100%; background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.1); color: #FFF; padding: 1.2rem; outline: none; font-size: 1rem; border-radius: 16px; transition: 0.3s; margin-bottom: 1rem;}
+        input[type="text"]:focus, input[type="number"]:focus { border-color: var(--apple-blue); box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.2); }
+
+        button { background: var(--apple-blue); color: #FFF; border: none; padding: 1.2rem; border-radius: 18px; font-weight: 600; font-size: 1.05rem; width: 100%; display: flex; align-items: center; justify-content: center; gap: 0.5rem; transition: 0.2s; cursor: pointer; }
+        button:active { transform: scale(0.96); opacity: 0.8; }
+        button.secondary { background: rgba(255,255,255,0.1); color: #FFF; }
+
+        /* --- Task Lists & UI Modules --- */
+        .task-item { display: flex; align-items: center; gap: 1rem; padding: 1.2rem; background: rgba(255,255,255,0.03); border-radius: 18px; transition: 0.2s; cursor: pointer; margin-bottom: 0.8rem; border: 1px solid transparent; }
+        .task-item:active { transform: scale(0.98); background: rgba(255,255,255,0.06); }
+        .task-item.checked { background: rgba(48, 209, 88, 0.1); border-color: rgba(48, 209, 88, 0.3); }
+        .task-item input { width: 22px; height: 22px; accent-color: var(--apple-green); pointer-events: none;}
+        .hidden-task { display: none !important; }
+
+        /* Timer UI */
+        .timer-display { font-size: 5rem; font-weight: 700; font-variant-numeric: tabular-nums; text-align: center; letter-spacing: -0.02em; margin: 1rem 0; }
+        .timer-ctrls { display: flex; gap: 1rem; }
+
+        /* Roadmap UI */
+        .phase-box { padding: 1.5rem; border-radius: 18px; background: rgba(255,255,255,0.05); border-left: 4px solid var(--apple-blue); margin-bottom: 1rem; }
+        .phase-box h3 { font-size: 1.1rem; margin-bottom: 0.3rem; }
+        .phase-box p { font-size: 0.9rem; color: var(--text-muted); }
+
+        /* Wrong Tracker UI */
+        .wrong-row { display: flex; justify-content: space-between; align-items: center; padding: 1rem; background: rgba(255,255,255,0.03); border-radius: 16px; margin-bottom: 0.8rem; }
+        .wrong-ctrls { display: flex; align-items: center; gap: 1rem; }
+        .btn-sm { width: 35px; height: 35px; padding: 0; border-radius: 10px; font-size: 1.2rem; }
+
+        /* Calendar Grid */
+        .calendar-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(45px, 1fr)); gap: 0.8rem; }
+        .day-box { aspect-ratio: 1; border-radius: 14px; background: rgba(255,255,255,0.05); display: flex; align-items: center; justify-content: center; font-size: 0.95rem; font-weight: 600; color: var(--text-muted); cursor: pointer; transition: 0.2s;}
+        .day-box:active { transform: scale(0.9); }
+        .day-completed { background: var(--apple-green); color: #000; }
+        .day-partial { background: var(--apple-orange); color: #000; }
+        .day-missed { background: var(--apple-red); color: #FFF; }
+
+        /* Grid System */
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+        @media (max-width: 768px) { .grid-2 { grid-template-columns: 1fr; } }
+
+        /* Progress Ring */
+        .progress-ring { position: relative; width: 140px; height: 140px; margin: 0 auto 1.5rem; }
+        .progress-ring svg { transform: rotate(-90deg); width: 100%; height: 100%; }
+        .progress-ring circle { fill: none; stroke-width: 8; stroke-linecap: round; }
+        .ring-bg { stroke: rgba(255,255,255,0.1); }
+        .ring-fill { stroke: var(--apple-green); stroke-dasharray: 440; stroke-dashoffset: 440; transition: 0.8s ease-out; }
+        .ring-text { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 2rem; font-weight: 700; }
+
+        /* Navigation */
+        .bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; height: var(--nav-height); background: rgba(28, 28, 30, 0.8); backdrop-filter: blur(30px); -webkit-backdrop-filter: blur(30px); border-top: 1px solid var(--card-border); display: flex; justify-content: space-around; align-items: center; z-index: 100; padding-bottom: env(safe-area-inset-bottom); }
+        .nav-item { display: flex; flex-direction: column; align-items: center; color: var(--text-muted); padding: 0.5rem; transition: 0.2s; cursor: pointer; gap: 4px; font-size: 0.7rem; font-weight: 500;}
+        .nav-item i { font-size: 1.8rem; }
+        .nav-item.active { color: var(--apple-blue); }
+
+        /* Toast */
+        #toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%) translateY(-100px); background: rgba(255,255,255,0.9); color: #000; padding: 1rem 2rem; border-radius: 40px; font-weight: 600; display: flex; align-items: center; gap: 0.8rem; z-index: 10000; transition: 0.4s cubic-bezier(0.25, 0.8, 0.25, 1); box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+        #toast.show { transform: translateX(-50%) translateY(0); }
+
+    </style>
+</head>
+<body>
+
+    <div id="toast"> <span id="toastMsg">Success</span></div>
+
+    <div class="container">
+        <div class="tab-content active" id="tab-home">
+            <div class="card" style="background: linear-gradient(135deg, rgba(10, 132, 255, 0.1) 0%, rgba(28, 28, 30, 0.65) 100%); border-color: rgba(10, 132, 255, 0.3);">
+                <div class="flex-between" style="align-items: flex-start; margin-bottom: 1.5rem;">
+                    <div>
+                        <h1 id="greeting">Good Morning</h1>
+                        <div class="badge" style="color: var(--apple-green); background: rgba(48, 209, 88, 0.15);"> WBCS DSP Target</div>
+                    </div>
+                    <div style="text-align: right;">
+                        <div style="font-size: 2.5rem; font-weight: 700; line-height: 1;" id="heroStreak">0</div>
+                        <div class="subtitle">Day Streak</div>
+                    </div>
+                </div>
+                <p id="quoteDisplay" style="color: var(--text-muted); font-style: italic; font-size: 0.95rem;"></p>
+            </div>
+
+            <div class="card">
+                <h2> Exam Roadmap</h2>
+                <div class="phase-box" style="border-left-color: var(--apple-green);">
+                    <h3>Phase 1: Foundation</h3>
+                    <p>Current Phase • Daily 80+ MCQ Practice</p>
+                </div>
+                <div class="phase-box" style="border-left-color: var(--text-muted); opacity: 0.6;">
+                    <h3>Phase 2: Practice</h3>
+                    <p>Starts July 1 • 100+ MCQ Daily & Past Papers</p>
+                </div>
+                <div class="phase-box" style="border-left-color: var(--text-muted); opacity: 0.6;">
+                    <h3>Phase 3: Final Sprint</h3>
+                    <p>Starts July 22 • Full Mock Tests & Revision</p>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2> Promises Kept</h2>
+                <div style="display: flex; gap: 1rem; margin-bottom: 1.5rem;">
+                    <input type="text" id="promiseInput" placeholder="What promise did I keep today? " style="margin: 0;">
+                    <button onclick="addPromise()" style="width: 55px; border-radius: 16px;"><i class="ph-bold ph-plus"></i></button>
+                </div>
+                <div id="promiseList" style="display: flex; flex-direction: column; gap: 0.8rem;"></div>
+            </div>
+        </div>
+
+        <div class="tab-content" id="tab-protocol">
+            <div class="card">
+                <div class="flex-between" style="margin-bottom: 2rem;">
+                    <h2> Daily Protocol</h2>
+                    <div style="display: flex; align-items: center; gap: 0.8rem;">
+                        <span style="font-size: 0.8rem; font-weight: 600; color: var(--text-muted);">PT</span>
+                        <label class="switch">
+                            <input type="checkbox" id="ptToggle" onchange="togglePT()" checked>
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+                </div>
+                
+                <div class="progress-ring">
+                    <svg><circle class="ring-bg" cx="70" cy="70" r="60"></circle><circle class="ring-fill" cx="70" cy="70" r="60" id="taskRing"></circle></svg>
+                    <div class="ring-text" id="taskPercent">0%</div>
+                </div>
+
+                <div class="task-list" id="taskList">
+                    <div class="task-item pt-task" onclick="toggleTask(this)"><input type="checkbox"> <span> Physical Training</span></div>
+                    <div class="task-item" onclick="toggleTask(this)"><input type="checkbox"> <span> Study Session</span></div>
+                    <div class="task-item" onclick="toggleTask(this)"><input type="checkbox"> <span> MCQ Practice</span></div>
+                    <div class="task-item" onclick="toggleTask(this)"><input type="checkbox"> <span> Core Revision</span></div>
+                    <div class="task-item" onclick="toggleTask(this)"><input type="checkbox"> <span> Book Reading</span></div>
+                    <div class="task-item" onclick="toggleTask(this)"><input type="checkbox"> <span> Tomorrow Planning</span></div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2> Biometric Log</h2>
+                <div style="margin-bottom: 2rem;">
+                    <div class="flex-between" style="margin-bottom: 0.5rem;"><label>Energy Level </label><span id="v-energy" style="font-weight: 600;">5</span></div>
+                    <input type="range" id="i-energy" min="1" max="10" value="5" oninput="updVal('energy')">
+                    
+                    <div class="flex-between" style="margin-bottom: 0.5rem;"><label>Focus </label><span id="v-focus" style="font-weight: 600;">5</span></div>
+                    <input type="range" id="i-focus" min="1" max="10" value="5" oninput="updVal('focus')">
+                </div>
+                <input type="number" id="i-sleep" placeholder="Sleep Hours (e.g. 7) ">
+                <button onclick="playSound('pop'); showToast('Biometrics Logged! ')">Commit Data</button>
+            </div>
+        </div>
+
+        <div class="tab-content" id="tab-focus">
+            <div class="card">
+                <h2> Study Focus Timer</h2>
+                <p class="subtitle" style="text-align: center; margin-bottom: 0;">Pomodoro Session</p>
+                <div class="timer-display" id="pomoDisplay" style="color: var(--apple-blue);">45:00</div>
+                <div class="timer-ctrls">
+                    <button onclick="togglePomo()" id="pomoBtn">Start</button>
+                    <button class="secondary" onclick="resetPomo()">Reset</button>
+                </div>
+                <div class="flex-between" style="margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--card-border);">
+                    <span style="color: var(--text-muted);">Completed Sessions</span>
+                    <span style="font-weight: 700; font-size: 1.2rem; color: var(--apple-green);" id="pomoCount">0</span>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2> Break Limit Timer</h2>
+                <div class="timer-display" id="breakDisplay" style="color: var(--apple-orange); font-size: 4rem;">10:00</div>
+                <div class="timer-ctrls">
+                    <button onclick="toggleBreak()" id="breakBtn" style="background: var(--apple-orange); color: #000;">Start Break</button>
+                    <button class="secondary" onclick="resetBreak()">Reset</button>
+                </div>
+            </div>
+            
+            <div class="card">
+                <h2 style="color: var(--apple-red);"> Cigarette Interface</h2>
+                <div style="font-size: 5rem; font-weight: 700; color: var(--apple-red); text-align: center; line-height: 1;" id="cigCountDisplay">0</div>
+                <p class="subtitle" style="text-align: center; margin: 1rem 0 1.5rem;">Smoked Today</p>
+                <div class="grid-2">
+                    <button class="secondary" onclick="updateCig(-1)">-1 Rectify</button>
+                    <button style="background: rgba(255, 69, 58, 0.15); color: var(--apple-red); border: 1px solid rgba(255, 69, 58, 0.3);" onclick="updateCig(1)">+1 Log</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="tab-content" id="tab-academics">
+            <div class="card">
+                <h2> Weakness Tracker</h2>
+                <p class="subtitle" style="margin-bottom: 1.5rem;">Log Wrong Answers to Revise</p>
+                
+                <div id="wrongTrackerList">
+                    </div>
+                
+                <div style="margin-top: 1.5rem; padding: 1rem; background: rgba(255, 69, 58, 0.1); border-radius: 16px; border: 1px solid rgba(255, 69, 58, 0.2);">
+                    <p style="font-size: 0.9rem; color: #FFF;"> Brain fixes mistakes during sleep. Review these before bed for 40/40.</p>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2> 30-Day Grid</h2>
+                <div class="calendar-grid" id="calendarGrid"></div>
+            </div>
+            
+            <div class="card">
+                <h2> Discipline Trend</h2>
+                <div style="height: 250px; width: 100%;">
+                    <canvas id="trendChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <nav class="bottom-nav">
+        <div class="nav-item active" onclick="switchTab('tab-home', this)"><i class="ph-fill ph-house"></i><span>Home</span></div>
+        <div class="nav-item" onclick="switchTab('tab-protocol', this)"><i class="ph-light ph-check-circle"></i><span>Protocol</span></div>
+        <div class="nav-item" onclick="switchTab('tab-focus', this)"><i class="ph-light ph-timer"></i><span>Focus</span></div>
+        <div class="nav-item" onclick="switchTab('tab-academics', this)"><i class="ph-light ph-graduation-cap"></i><span>Academic</span></div>
+    </nav>
+
+    <script>
+        // ==========================================
+        //  JSONBin.io CLOUD SYNC CONFIGURATION
+        // ==========================================
+        const JSONBIN_MASTER_KEY = "YOUR_MASTER_KEY"; 
+        const JSONBIN_BIN_ID = "YOUR_BIN_ID";         
+        const SYNC_ENABLED = false; 
+        // ==========================================
+
+        // --- Audio API ---
+        let audioCtx;
+        function initAudio() { if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); if (audioCtx.state === 'suspended') audioCtx.resume(); }
+        function playSound(type) {
+            initAudio(); const osc = audioCtx.createOscillator(); const gainNode = audioCtx.createGain();
+            osc.connect(gainNode); gainNode.connect(audioCtx.destination);
+            if (type === 'tick') { osc.type = 'sine'; osc.frequency.setValueAtTime(800, audioCtx.currentTime); osc.frequency.exponentialRampToValueAtTime(400, audioCtx.currentTime + 0.1); gainNode.gain.setValueAtTime(0.2, audioCtx.currentTime); gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1); osc.start(); osc.stop(audioCtx.currentTime + 0.1); }
+            else if (type === 'pop') { osc.type = 'sine'; osc.frequency.setValueAtTime(500, audioCtx.currentTime); gainNode.gain.setValueAtTime(0.2, audioCtx.currentTime); gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1); osc.start(); osc.stop(audioCtx.currentTime + 0.1); }
+            else if (type === 'success') { osc.type = 'triangle'; osc.frequency.setValueAtTime(440, audioCtx.currentTime); osc.frequency.setValueAtTime(554.37, audioCtx.currentTime + 0.1); gainNode.gain.setValueAtTime(0.2, audioCtx.currentTime); gainNode.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 0.4); osc.start(); osc.stop(audioCtx.currentTime + 0.4); }
+        }
+
+        // --- State Management ---
+        let state = JSON.parse(localStorage.getItem('dspStateiOS')) || {
+            cigCount: 0, promises: [], challengeDays: Array(30).fill(0), ptEnabled: true, isHoliday: false,
+            pomoSessions: 0,
+            wrongAnswers: { polsci: 0, philo: 0, bengali: 0, english: 0 }
+        };
+
+        const subjects = [
+            { id: 'polsci', name: 'Pol. Science', color: 'var(--apple-blue)' },
+            { id: 'philo', name: 'Philosophy', color: 'var(--apple-purple)' },
+            { id: 'bengali', name: 'Bengali', color: 'var(--apple-green)' },
+            { id: 'english', name: 'English', color: 'var(--apple-orange)' }
+        ];
+
+        const saveState = async () => {
+            localStorage.setItem('dspStateiOS', JSON.stringify(state));
+            if(SYNC_ENABLED) {
+                try { fetch(`https://api.jsonbin.io/v3/b/${JSONBIN_BIN_ID}`, { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Master-Key': JSONBIN_MASTER_KEY }, body: JSON.stringify(state) }); } catch(e) {}
+            }
+        };
+
+        // --- Initialization ---
+        window.onload = () => {
+            setGreeting(); refreshUIElements(); initChart(); rotateQuotes(); renderWrongTracker();
+            document.body.addEventListener('touchstart', initAudio, { once: true }); document.body.addEventListener('click', initAudio, { once: true });
+        };
+
+        function refreshUIElements() { 
+            updateCig(0, true); renderPromises(); renderCalendar(); initToggles(); 
+            document.getElementById('pomoCount').innerText = state.pomoSessions;
+            calcStreak();
+        }
+
+        function calcStreak() {
+            let maxStreak = 0, currentStreak = 0;
+            state.challengeDays.forEach(day => { if (day === 1) { currentStreak++; maxStreak = Math.max(maxStreak, currentStreak); } else if (day === 3) { currentStreak = 0; } });
+            document.getElementById("heroStreak").innerText = maxStreak;
+        }
+
+        function initToggles() { document.getElementById('ptToggle').checked = state.ptEnabled; applyPTState(); }
+        function togglePT() { state.ptEnabled = document.getElementById('ptToggle').checked; playSound('pop'); saveState(); applyPTState(); recalculateProgress(); }
+        function applyPTState() {
+            const ptTask = document.querySelector('.pt-task');
+            if(state.ptEnabled) { ptTask.classList.remove('hidden-task'); } else { ptTask.classList.add('hidden-task'); const cb = ptTask.querySelector('input'); if(cb.checked) { cb.checked = false; ptTask.classList.remove('checked'); } }
+            recalculateProgress();
+        }
+
+        // --- Tab Switcher ---
+        function switchTab(tabId, element) {
+            playSound('pop'); 
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.nav-item').forEach(el => { el.classList.remove('active'); el.querySelector('i').classList.replace('ph-fill', 'ph-light'); });
+            document.getElementById(tabId).classList.add('active'); 
+            element.classList.add('active'); element.querySelector('i').classList.replace('ph-light', 'ph-fill');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function showToast(message) { const toast = document.getElementById('toast'); document.getElementById('toastMsg').innerText = message; toast.classList.add('show'); setTimeout(() => toast.classList.remove('show'), 3000); }
+        function setGreeting() { const hour = new Date().getHours(); document.getElementById('greeting').innerText = `${hour < 12 ? "Good Morning" : hour < 17 ? "Good Afternoon" : "Good Evening"}, Abhi`; }
+
+        // --- Tasks & Progress ---
+        function toggleTask(element) {
+            playSound('tick'); const checkbox = element.querySelector('input'); checkbox.checked = !checkbox.checked; element.classList.toggle('checked', checkbox.checked); recalculateProgress();
+            if(document.querySelectorAll('.task-item:not(.hidden-task) input').length === document.querySelectorAll('.task-item:not(.hidden-task) input:checked').length) { setTimeout(() => playSound('success'), 200); showToast("Protocol Complete! "); }
+        }
+
+        function recalculateProgress() {
+            const checked = document.querySelectorAll('.task-item:not(.hidden-task) input:checked').length;
+            const total = document.querySelectorAll('.task-item:not(.hidden-task) input').length;
+            const percent = total === 0 ? 0 : Math.round((checked / total) * 100);
+            document.getElementById('taskPercent').innerText = `${percent}%`;
+            const circle = document.getElementById('taskRing'); circle.style.strokeDashoffset = 440 - (440 * percent) / 100;
+        }
+
+        function updVal(id) { document.getElementById('v-' + id).innerText = document.getElementById('i-' + id).value; }
+
+        function updateCig(change, skipSave = false) {
+            if(!skipSave && change !== 0) playSound('pop');
+            state.cigCount = Math.max(0, state.cigCount + change);
+            document.getElementById('cigCountDisplay').innerText = state.cigCount;
+            if(change !== 0 && !skipSave) { showToast(change > 0 ? "Log updated. Stay strong." : "Corrected."); saveState(); }
+        }
+
+        // --- Wrong Answer Tracker ---
+        function renderWrongTracker() {
+            const list = document.getElementById('wrongTrackerList');
+            list.innerHTML = subjects.map(s => `
+                <div class="wrong-row">
+                    <span style="font-weight: 600; color: ${s.color}; font-size: 1.1rem;">${s.name}</span>
+                    <div class="wrong-ctrls">
+                        <button class="btn-sm secondary" onclick="updateWrong('${s.id}', -1)">-</button>
+                        <span style="font-size: 1.5rem; font-weight: 700; width: 30px; text-align: center;">${state.wrongAnswers[s.id]}</span>
+                        <button class="btn-sm" style="background: ${s.color};" onclick="updateWrong('${s.id}', 1)">+</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function updateWrong(id, change) {
+            playSound('pop');
+            state.wrongAnswers[id] = Math.max(0, state.wrongAnswers[id] + change);
+            saveState(); renderWrongTracker();
+        }
+
+        // --- Timers Logic ---
+        let pomoTime = 45 * 60, breakTime = 10 * 60;
+        let pomoInterval, breakInterval;
+        let isPomoRunning = false, isBreakRunning = false;
+
+        function formatTime(seconds) { const m = Math.floor(seconds / 60); const s = seconds % 60; return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`; }
+
+        function togglePomo() {
+            const btn = document.getElementById('pomoBtn'); playSound('pop');
+            if(isPomoRunning) { clearInterval(pomoInterval); isPomoRunning = false; btn.innerText = "Resume"; btn.style.background = "var(--apple-blue)"; } 
+            else {
+                isPomoRunning = true; btn.innerText = "Pause"; btn.style.background = "var(--apple-orange)";
+                pomoInterval = setInterval(() => {
+                    pomoTime--; document.getElementById('pomoDisplay').innerText = formatTime(pomoTime);
+                    if(pomoTime <= 0) { clearInterval(pomoInterval); isPomoRunning = false; playSound('success'); state.pomoSessions++; saveState(); document.getElementById('pomoCount').innerText = state.pomoSessions; resetPomo(); showToast("Session Complete! Take a break."); }
+                }, 1000);
+            }
+        }
+        function resetPomo() { playSound('pop'); clearInterval(pomoInterval); isPomoRunning = false; pomoTime = 45 * 60; document.getElementById('pomoDisplay').innerText = formatTime(pomoTime); document.getElementById('pomoBtn').innerText = "Start"; document.getElementById('pomoBtn').style.background = "var(--apple-blue)"; }
+
+        function toggleBreak() {
+            const btn = document.getElementById('breakBtn'); playSound('pop');
+            if(isBreakRunning) { clearInterval(breakInterval); isBreakRunning = false; btn.innerText = "Resume"; } 
+            else {
+                isBreakRunning = true; btn.innerText = "Pause";
+                breakInterval = setInterval(() => {
+                    breakTime--; document.getElementById('breakDisplay').innerText = formatTime(breakTime);
+                    if(breakTime <= 0) { clearInterval(breakInterval); isBreakRunning = false; playSound('success'); resetBreak(); showToast("Break Over! Back to work."); }
+                }, 1000);
+            }
+        }
+        function resetBreak() { playSound('pop'); clearInterval(breakInterval); isBreakRunning = false; breakTime = 10 * 60; document.getElementById('breakDisplay').innerText = formatTime(breakTime); document.getElementById('breakBtn').innerText = "Start Break"; }
+
+        // --- Promises & Calendar ---
+        function addPromise() {
+            const input = document.getElementById('promiseInput'); if(!input.value.trim()) return;
+            playSound('pop'); state.promises.unshift({ text: input.value, date: new Date().toLocaleDateString() });
+            if(state.promises.length > 5) state.promises.pop();
+            input.value = ''; saveState(); renderPromises(); showToast("Promise recorded. ");
+        }
+        function renderPromises() { document.getElementById('promiseList').innerHTML = state.promises.map((p) => `<div style="padding: 1.2rem; border-radius: 16px; background: rgba(255,255,255,0.05); display: flex; justify-content: space-between; align-items: center;"><span style="font-size: 1rem;">${p.text}</span><small style="color: var(--text-muted);">${p.date}</small></div>`).join(''); }
+
+        function renderCalendar() { document.getElementById('calendarGrid').innerHTML = state.challengeDays.map((status, i) => `<div class="day-box ${status === 1 ? 'day-completed' : status === 2 ? 'day-partial' : status === 3 ? 'day-missed' : ''}" onclick="toggleDay(${i})">${i + 1}</div>`).join(''); calcStreak(); }
+        function toggleDay(index) { playSound('tick'); state.challengeDays[index] = (state.challengeDays[index] + 1) % 4; saveState(); renderCalendar(); }
+
+        const quotes = ["Discipline is choosing between what you want now and what you want most.", "The distance between dreams and reality is called discipline.", "A DSP officer is forged in the silent hours of relentless preparation."];
+        function rotateQuotes() { let i = 0; const el = document.getElementById('quoteDisplay'); el.innerText = `"${quotes[0]}"`; setInterval(() => { i = (i + 1) % quotes.length; el.style.opacity = 0; setTimeout(() => { el.innerText = `"${quotes[i]}"`; el.style.opacity = 1; }, 400); }, 6000); }
+
+        function initChart() {
+            const ctx = document.getElementById('trendChart').getContext('2d'); Chart.defaults.color = '#EBEBF599';
+            new Chart(ctx, { type: 'line', data: { labels: ['M', 'T', 'W', 'T', 'F', 'S', 'S'], datasets: [{ label: 'Discipline', data: [6, 7, 7, 8, 7, 9, 8], borderColor: '#0A84FF', backgroundColor: 'rgba(10, 132, 255, 0.1)', fill: true, tension: 0.4, borderWidth: 3, pointBackgroundColor: '#FFF' }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { border: {display: false}, grid: { color: 'rgba(255,255,255,0.05)' }, max: 10 }, x: { border: {display: false}, grid: { display: false } } } } });
+        }
+    </script>
+</body>
+</html>
